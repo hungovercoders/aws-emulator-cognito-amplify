@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.tools/
+.local/
+.terraform/
+*.tfstate*
+web/.env.local
+test-results/
+playwright-report/

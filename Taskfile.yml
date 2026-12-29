@@ -1,0 +1,62 @@
+version: "3"
+
+env:
+  EMULATOR_VERSION: 1.0.1425
+  CHECKPOINT_DISABLE: "1"
+
+tasks:
+  default:
+    silent: true
+    cmds: [task --list]
+
+  install:
+    desc: Install npm dependencies and the pinned AWS Emulator
+    cmds:
+      - npm ci
+      - bash scripts/install-emulator.sh
+
+  dev:
+    desc: Run everything locally - emulator, API and UI on http://localhost:5173
+    cmds:
+      - npm run build -w api
+      - node scripts/stack.mjs -- npm run dev -w web
+
+  confirm:
+    desc: "Confirm someone who signed up locally (no email is sent): task confirm -- me@example.com"
+    cmds:
+      - node scripts/confirm.mjs {{.CLI_ARGS}}
+
+  check:
+    desc: Type checks, unit tests and Terraform formatting - no emulator needed
+    cmds:
+      - npm run typecheck --workspaces
+      - node --test api/test/note.test.ts
+      - terraform fmt -check infra
+
+  test:
+    desc: API and browser tests against a fresh emulator
+    cmds:
+      - npm run build -w api
+      - node scripts/stack.mjs -- npm run test:stack
+
+  ci:
+    desc: Everything CI runs
+    cmds:
+      - task: check
+      - task: test
+
+  deploy:
+    desc: Deploy to the AWS account you are signed in to - Terraform asks before it changes anything
+    preconditions:
+      - sh: test -z "$AWS_ENDPOINT_URL"
+        msg: AWS_ENDPOINT_URL is set, so this would not go to AWS. Unset it first.
+    cmds:
+      - npm run build -w api
+      - terraform -chdir=infra init -input=false
+      - terraform -chdir=infra apply
+      - node scripts/deploy-web.mjs
+
+  destroy:
+    desc: Delete everything task deploy created, notes and users included
+    cmds:
+      - terraform -chdir=infra destroy
